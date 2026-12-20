@@ -14,7 +14,7 @@
       </div>
       <div class="topbar-actions">
         <button id="install-btn" type="button" class="install-cmd" title="Copy install command">
-          <code>npm install --allow-git=root github:DavidVoitenko/cuefall</code>
+          <code>npm install cuefall</code>
           <span class="copy-hint" id="install-hint">copy</span>
         </button>
         <a
@@ -42,18 +42,23 @@
       <section class="deck" aria-label="Playback and cue timeline">
         <div class="controls">
           <div class="transport">
-            <button id="play-btn" type="button" class="ctrl-btn primary" aria-label="Play or pause">
-              Pause
-            </button>
+            <button id="play-btn" type="button" class="ctrl-btn primary">Play</button>
             <button
               id="prev-btn"
               type="button"
               class="ctrl-btn"
+              aria-label="Previous frame"
               title="Previous frame (Left Arrow)"
             >
               &minus;1f
             </button>
-            <button id="next-btn" type="button" class="ctrl-btn" title="Next frame (Right Arrow)">
+            <button
+              id="next-btn"
+              type="button"
+              class="ctrl-btn"
+              aria-label="Next frame"
+              title="Next frame (Right Arrow)"
+            >
               +1f
             </button>
             <button

@@ -50,6 +50,26 @@ export interface CueStageProps {
   style?: CSSProperties;
 }
 
+export interface ImageLoadTask {
+  readonly promise: Promise<SpriteSource>;
+  abort(): void;
+}
+
+export interface SpriteLoadCallbacks {
+  onLoaded(sprites: Readonly<Record<string, SpriteSource>>): void;
+  delayRender?: (label?: string) => number;
+  continueRender?: (handle: number) => void;
+  cancelRender?: (err: unknown) => void;
+  loadImage?: (src: string) => ImageLoadTask;
+}
+
+export interface SpriteLoadHandle {
+  /** Releases the delayRender handle after the loaded sprites have painted onto the canvas. */
+  finishPaint(): void;
+  /** Detaches all pending image listeners and releases the delayRender handle. */
+  cancel(): void;
+}
+
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 function resolveAssetUrl(src: string): string {
@@ -57,23 +77,130 @@ function resolveAssetUrl(src: string): string {
   return staticFile(src);
 }
 
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      if (typeof img.decode === 'function') {
-        img.decode().then(
-          () => resolve(img),
-          () => resolve(img),
+function loadSpriteImage(src: string): ImageLoadTask {
+  let img: HTMLImageElement | null = null;
+  let aborted = false;
+  const cleanup = (): void => {
+    if (!img) return;
+    img.onload = null;
+    img.onerror = null;
+  };
+  const promise = new Promise<SpriteSource>((resolve, reject) => {
+    let url: string;
+    try {
+      url = resolveAssetUrl(src);
+      img = new Image();
+    } catch (err) {
+      reject(err instanceof Error ? err : new Error(String(err)));
+      return;
+    }
+    const target = img;
+    target.crossOrigin = 'anonymous';
+    target.onload = () => {
+      cleanup();
+      if (aborted) return;
+      if (typeof target.decode === 'function') {
+        target.decode().then(
+          () => {
+            if (!aborted) resolve(target);
+          },
+          () => {
+            if (!aborted) resolve(target);
+          },
         );
       } else {
-        resolve(img);
+        resolve(target);
       }
     };
-    img.onerror = () => reject(new Error(`Failed to load cuefall sprite: ${src}`));
-    img.src = resolveAssetUrl(src);
+    target.onerror = () => {
+      cleanup();
+      if (aborted) return;
+      reject(new Error(`Failed to load cuefall sprite: ${src}`));
+    };
+    target.src = url;
   });
+  return {
+    promise,
+    abort() {
+      aborted = true;
+      cleanup();
+    },
+  };
+}
+
+/**
+ * Loads stage sprites under a Remotion delayRender handle that is guaranteed to settle
+ * exactly once: after canvas paint, on load error (alongside cancelRender), or on cancel.
+ */
+export function startSpriteLoad(
+  entries: readonly (readonly [string, string])[],
+  callbacks: SpriteLoadCallbacks,
+): SpriteLoadHandle {
+  const delay = callbacks.delayRender ?? delayRender;
+  const cont = callbacks.continueRender ?? continueRender;
+  const cancel = callbacks.cancelRender ?? cancelRender;
+  const load = callbacks.loadImage ?? loadSpriteImage;
+
+  const handle = delay('Loading cuefall sprites');
+  let cancelled = false;
+  let settled = false;
+  const release = (): void => {
+    if (settled) return;
+    settled = true;
+    cont(handle);
+  };
+
+  const tasks: { id: string; task: ImageLoadTask }[] = [];
+  const abortAll = (): void => {
+    for (const { task } of tasks) task.abort();
+  };
+  const fail = (err: unknown): void => {
+    abortAll();
+    if (cancelled) return;
+    const error = err instanceof Error ? err : new Error(String(err));
+    try {
+      cancel(error);
+    } catch {
+      // Remotion's cancelRender() always throws after recording the render error.
+    } finally {
+      release();
+    }
+  };
+
+  try {
+    for (const [id, src] of entries) {
+      tasks.push({ id, task: load(src) });
+    }
+  } catch (err) {
+    fail(err);
+    return {
+      finishPaint: release,
+      cancel() {
+        cancelled = true;
+        abortAll();
+        release();
+      },
+    };
+  }
+
+  Promise.all(tasks.map(async ({ id, task }) => [id, await task.promise] as const)).then(
+    (pairs) => {
+      if (cancelled) return;
+      const map: Record<string, SpriteSource> = {};
+      for (const [id, img] of pairs) map[id] = img;
+      callbacks.onLoaded(map);
+    },
+    fail,
+  );
+
+  return {
+    finishPaint: release,
+    cancel() {
+      cancelled = true;
+      abortAll();
+      release();
+    },
+  };
 }
 
 /**
@@ -104,9 +231,11 @@ export function CueStage({
   const frame = useCurrentFrame();
   const video = useVideoConfig();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [loadedSprites, setLoadedSprites] = useState<Readonly<Record<string, SpriteSource>> | null>(
-    null,
-  );
+  const pendingLoadRef = useRef<{ key: string; handle: SpriteLoadHandle } | null>(null);
+  const [loaded, setLoaded] = useState<{
+    key: string;
+    sprites: Readonly<Record<string, SpriteSource>>;
+  } | null>(null);
 
   const stageWidth = width ?? video.width;
   const stageHeight = height ?? video.height;
@@ -134,41 +263,26 @@ export function CueStage({
   useEffect(() => {
     const entries: [string, string][] = JSON.parse(spriteEntriesKey);
     if (entries.length === 0) {
-      setLoadedSprites({});
+      setLoaded({ key: spriteEntriesKey, sprites: {} });
       return;
     }
 
-    let cancelled = false;
-    let settled = false;
-    const handle = delayRender('Loading cuefall sprites');
-    const release = () => {
-      if (settled) return;
-      settled = true;
-      continueRender(handle);
-    };
-
-    Promise.all(entries.map(async ([id, src]) => [id, await loadImage(src)] as const)).then(
-      (pairs) => {
-        if (cancelled) return;
-        const map: Record<string, SpriteSource> = {};
-        for (const [id, img] of pairs) {
-          map[id] = img;
-        }
-        setLoadedSprites(map);
-        release();
+    const loadHandle = startSpriteLoad(entries, {
+      onLoaded(map) {
+        setLoaded({ key: spriteEntriesKey, sprites: map });
       },
-      (err: unknown) => {
-        if (cancelled || settled) return;
-        settled = true;
-        cancelRender(err instanceof Error ? err : new Error(String(err)));
-      },
-    );
+    });
+    pendingLoadRef.current = { key: spriteEntriesKey, handle: loadHandle };
 
     return () => {
-      cancelled = true;
-      release();
+      if (pendingLoadRef.current?.handle === loadHandle) {
+        pendingLoadRef.current = null;
+      }
+      loadHandle.cancel();
     };
   }, [spriteEntriesKey]);
+
+  const loadedSprites = loaded && loaded.key === spriteEntriesKey ? loaded.sprites : null;
 
   const painter = useMemo(() => {
     if (!loadedSprites) return null;
@@ -196,21 +310,26 @@ export function CueStage({
   ]);
 
   useIsomorphicLayoutEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || !painter) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    ctx.clearRect(0, 0, stageWidth, stageHeight);
-    if (background) {
-      ctx.save();
-      ctx.fillStyle = background;
-      ctx.fillRect(0, 0, stageWidth, stageHeight);
-      ctx.restore();
+    if (!painter) return;
+    try {
+      const ctx = canvasRef.current?.getContext('2d');
+      if (!ctx) return;
+      ctx.clearRect(0, 0, stageWidth, stageHeight);
+      if (background) {
+        ctx.save();
+        ctx.fillStyle = background;
+        ctx.fillRect(0, 0, stageWidth, stageHeight);
+        ctx.restore();
+      }
+      painter.draw(ctx, sim, frame);
+      onAfterDraw?.(ctx, sim, frame);
+    } finally {
+      if (pendingLoadRef.current?.key === spriteEntriesKey) {
+        pendingLoadRef.current.handle.finishPaint();
+        pendingLoadRef.current = null;
+      }
     }
-    painter.draw(ctx, sim, frame);
-    onAfterDraw?.(ctx, sim, frame);
-  }, [painter, sim, frame, stageWidth, stageHeight, background, onAfterDraw]);
+  }, [painter, sim, frame, stageWidth, stageHeight, background, onAfterDraw, spriteEntriesKey]);
 
   return (
     <canvas

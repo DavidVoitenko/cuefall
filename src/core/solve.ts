@@ -1,12 +1,5 @@
 import { clamp, lerp, sincos } from './math';
-import {
-  MAX_STRETCH,
-  MIN_STRETCH,
-  buildTimeline,
-  frameAtSimTime,
-  simTimeAt,
-  type Timeline,
-} from './timeline';
+import { MAX_STRETCH, buildTimeline, frameAtSimTime, simTimeAt, type Timeline } from './timeline';
 import type {
   BodyState,
   Rig,
@@ -71,11 +64,20 @@ function runCandidate(
   variants: number[],
   ctx: RigContext,
   cueEntries: readonly [string, number][],
+  maxSimFrames?: number,
 ): RunRecording {
   const world = new World();
   const stage: Stage = { world, events: {}, penalties: [], ropes: [] };
   for (let i = 0; i < rigs.length; i++) {
     rigs[i].build(stage, ctx, variants[i]);
+  }
+
+  const availableCues = Object.keys(stage.events);
+  for (const [cue] of cueEntries) {
+    if (!Object.prototype.hasOwnProperty.call(stage.events, cue)) {
+      const available = availableCues.length > 0 ? availableCues.join(', ') : '(none)';
+      throw new Error(`Unknown cue "${cue}". Available cues: ${available}`);
+    }
   }
 
   const snapshots: Float32Array[] = [];
@@ -100,8 +102,12 @@ function runCandidate(
   };
 
   capture();
-  const maxFrames = Math.max(420, Math.ceil(ctx.duration * 1.5) + 60);
-  let endFrames = cueEntries.length === 0 ? Math.ceil(ctx.duration) + 2 : maxFrames;
+  const maxFrames =
+    maxSimFrames !== undefined
+      ? Math.ceil(maxSimFrames)
+      : Math.max(420, Math.ceil(ctx.duration * 1.5) + 60);
+  let endFrames =
+    cueEntries.length === 0 ? Math.min(maxFrames, Math.ceil(ctx.duration) + 2) : maxFrames;
   const lastCueFrame = cueEntries.length > 0 ? cueEntries[cueEntries.length - 1][1] : 0;
 
   for (let step = 0; step < endFrames * SUBSTEPS; step++) {
@@ -158,9 +164,9 @@ function sampleBodyPose(
   const stepPos = simTime * SUBSTEPS;
   const visible = stepPos >= meta.spawnStep - 1e-4 && stepPos < meta.removeStep;
   const maxIndex = recording.snapshots.length - 1;
-  const clamped = clamp(stepPos, meta.spawnStep, maxIndex);
-  const k0 = Math.max(meta.spawnStep, Math.min(Math.floor(clamped), maxIndex));
   const lastAlive = Math.max(meta.spawnStep, Math.min(meta.removeStep - 1, maxIndex));
+  const clamped = clamp(stepPos, meta.spawnStep, lastAlive);
+  const k0 = Math.floor(clamped);
   const k1 = Math.min(k0 + 1, lastAlive);
   const frac = k0 === k1 ? 0 : clamped - k0;
 
@@ -189,7 +195,10 @@ function buildSimulation(
   const landed: Record<string, number> = {};
   for (const [cue] of cueEntries) {
     const t = recording.eventTimes[cue];
-    if (t !== undefined) landed[cue] = frameAtSimTime(timeline, t);
+    if (t !== undefined) {
+      const f = frameAtSimTime(timeline, t);
+      landed[cue] = f === 0 ? 0 : f;
+    }
   }
 
   const hits: Simulation['hits'] = [];
@@ -197,7 +206,7 @@ function buildSimulation(
     const frame = frameAtSimTime(timeline, contact.time);
     if (frame < -0.5 || frame > duration + 0.5) continue;
     const { time: _time, ...rest } = contact;
-    hits.push({ ...rest, frame });
+    hits.push({ ...rest, frame: frame === 0 ? 0 : frame });
   }
 
   return {
@@ -242,17 +251,42 @@ function buildSimulation(
   };
 }
 
+/**
+ * Searches rig starting variants and timeline alignment so every requested cue lands
+ * within 0.5 frame of its target, returning a deterministic random-access simulation.
+ */
 export function solve(options: SolveOptions): Simulation {
   const width = options.width ?? 1920;
   const height = options.height ?? 1080;
   const floor = options.floor ?? (height === 1080 ? 946 : Math.round(height * 0.875));
   const duration = options.duration;
+
+  if (!Number.isFinite(duration) || duration <= 0) {
+    throw new RangeError(`duration must be a positive finite number, got ${duration}`);
+  }
+  if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(height) || height <= 0) {
+    throw new RangeError(
+      `width and height must be positive finite numbers, got ${width}x${height}`,
+    );
+  }
+  const maxStretch = options.maxStretch ?? MAX_STRETCH;
+  if (!Number.isFinite(maxStretch) || maxStretch < 1) {
+    throw new RangeError(`maxStretch must be a finite number >= 1, got ${maxStretch}`);
+  }
+  const minStretch = 1 / maxStretch;
+  const maxSimFrames = options.maxSimFrames;
+  if (maxSimFrames !== undefined && (!Number.isFinite(maxSimFrames) || maxSimFrames <= 0)) {
+    throw new RangeError(`maxSimFrames must be a positive finite number, got ${maxSimFrames}`);
+  }
+
   const rigs = Array.isArray(options.rig) ? options.rig : [options.rig];
-  const cueEntries = Object.entries(options.cues).sort((a, b) => a[1] - b[1]);
+  const cueEntries: [string, number][] = Object.entries(options.cues)
+    .map(([cue, frame]): [string, number] => [cue, frame === 0 ? 0 : frame])
+    .sort((a, b) => a[1] - b[1]);
 
   for (const [cue, frame] of cueEntries) {
     if (!Number.isFinite(frame) || frame < 0 || frame > duration) {
-      throw new Error(
+      throw new RangeError(
         `Cue "${cue}" at frame ${frame} is outside duration (reachable range: 0..${duration})`,
       );
     }
@@ -270,8 +304,8 @@ export function solve(options: SolveOptions): Simulation {
   const observedDeltaMax = new Map<string, number>();
 
   for (const combo of combos) {
-    const recording = runCandidate(rigs, combo, ctx, cueEntries);
-    const evaluation = buildTimeline(cueEntries, recording.eventTimes, duration);
+    const recording = runCandidate(rigs, combo, ctx, cueEntries, maxSimFrames);
+    const evaluation = buildTimeline(cueEntries, recording.eventTimes, duration, maxStretch);
     const totalScore = evaluation.score + recording.penalty;
 
     for (let i = 1; i < cueEntries.length; i++) {
@@ -309,15 +343,26 @@ export function solve(options: SolveOptions): Simulation {
     }
     const fail = bestEval.failedCue!;
     const idx = cueEntries.findIndex(([name]) => name === fail.cue);
+    const prevCue = idx > 0 ? cueEntries[idx - 1][0] : fail.prevCue;
     const prevFrame = idx > 0 ? cueEntries[idx - 1][1] : 0;
     const minDt = observedDeltaMin.get(fail.cue);
     const maxDt = observedDeltaMax.get(fail.cue);
-    const lo =
-      minDt !== undefined ? Math.max(0, Math.ceil(prevFrame + minDt * MIN_STRETCH)) : fail.minFrame;
-    const hi =
-      maxDt !== undefined
-        ? Math.min(duration, Math.floor(prevFrame + maxDt * MAX_STRETCH))
-        : fail.maxFrame;
+
+    if (fail.reason === 'order' && minDt === undefined) {
+      throw new Error(
+        `Cue "${fail.cue}" occurs before "${prevCue}" in simulation and cannot land at frame ${fail.targetFrame} (after "${prevCue}" at frame ${prevFrame})`,
+      );
+    }
+
+    const rawLo = minDt !== undefined ? Math.ceil(prevFrame + minDt * minStretch) : fail.minFrame;
+    const rawHi = maxDt !== undefined ? Math.floor(prevFrame + maxDt * maxStretch) : fail.maxFrame;
+    if (rawLo > duration) {
+      throw new Error(
+        `Cue "${fail.cue}" at frame ${fail.targetFrame} cannot be met within duration 0..${duration} (earliest reachable frame: ${rawLo})`,
+      );
+    }
+    const lo = Math.max(0, Math.min(rawLo, duration));
+    const hi = Math.max(lo, Math.min(duration, rawHi));
     throw new Error(
       `Cue "${fail.cue}" at frame ${fail.targetFrame} cannot be met within stretch limits (reachable range: ${lo}..${hi})`,
     );

@@ -27,10 +27,8 @@ Move the cue to 71 and the shot still works.
 ## Install
 
 ```bash
-npm install --allow-git=root github:DavidVoitenko/cuefall
+npm install cuefall
 ```
-
-npm 12 blocks installs from git unless you ask for them, hence the flag.
 
 The core has no dependencies. React and Remotion are only needed for `cuefall/remotion`.
 
@@ -44,12 +42,12 @@ Each rig is a small machine with named cues.
 | `avalanche` | coins pour over something until it is buried | `first`, `buried` |
 | `dominoes` | a row of unrelated objects knocks itself over | `push`, `last` |
 | `seesaw` | something heavy lands, something light flies and comes down on its mark | `launch`, `land` |
-| `counterweight` | two things share one rope over a pulley | `release`, `impact` |
+| `counterweight` | two things share one rope over a pulley | `release`, `impact` (optional `lighten`) |
 | `chainSnap` | one link gives up | `snap`, `impact` |
 | `tower` | a block is pulled out and the stack goes | `pull`, `collapse` |
-| `cradle` | Newton's cradle | `hit` |
+| `cradle` | Newton's cradle | `hit`, `rebound` |
 | `drop` | one thing falls, and shatters if you ask | `impact` |
-| `chainReaction` | several rigs in one world, each setting off the next | all of theirs |
+| `chainReaction` | several rigs in one world, each setting off the next | `<stepId>.<cue>` (e.g. `0.impact`, `1.impact`) |
 
 Cloth, water and loose paper live next to them: `simulateCloth`, `simulateWater`, `simulateSheets`.
 
@@ -58,6 +56,8 @@ Cloth, water and loose paper live next to them: `simulateCloth`, `simulateWater`
 `createPainter` draws a simulation on any 2D canvas, with contact shadows, motion blur, broken edges and camera shake.
 
 ```ts
+import { createPainter } from 'cuefall';
+
 const painter = createPainter({ sprites, floor: 946 });
 painter.draw(ctx, sim, frame);
 ```
@@ -65,7 +65,14 @@ painter.draw(ctx, sim, frame);
 In Remotion:
 
 ```tsx
+import { wreckingBall } from 'cuefall';
 import { CueStage } from 'cuefall/remotion';
+
+<CueStage
+  rig={wreckingBall()}
+  cues={{ hit: 48 }}
+  sprites={{ slab: 'slab.png', 'wrecking-ball': 'ball.png', chain: 'chain.png' }}
+/>;
 ```
 
 ## Use your own pictures
@@ -79,7 +86,7 @@ Frame 60 is identical whether you render it first, last or in parallel, in Node 
 ## Limits
 
 - A cue can be out of reach. A tower needs time to fall. `solve` then throws an error with the range of frames it can reach.
-- With two or more cues the time between them may be stretched slightly. `sim.stretch` tells you how much. It never changes across an impact.
+- With two or more cues the time between them may be stretched (up to 2.3x by default, configurable via `maxStretch`). `sim.stretch` tells you how much. It never changes across an impact.
 - Bodies are convex. A ring collides as a disc.
 
 ## License

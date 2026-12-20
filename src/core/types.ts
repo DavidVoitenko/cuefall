@@ -43,13 +43,8 @@ export interface BodyDef {
   /** bodies sharing a positive group ignore collisions with each other */
   group?: number;
   gravityScale?: number;
-  airDrag?: number;
-  spinDrag?: number;
   /** collides only with fixed bodies */
   ghost?: boolean;
-  friction?: number;
-  bounce?: number;
-  density?: number;
   /** Fraction of velocity lost per frame, 0 = none. */
   linearDamping?: number;
   angularDamping?: number;
@@ -98,12 +93,6 @@ export interface RigContext {
   cues: Cues;
 }
 
-export interface SlowMo {
-  frame: number;
-  scale: number;
-  duration: number;
-}
-
 export interface Stage {
   world: World;
   /** event name -> simulated time, undefined until it happens */
@@ -111,7 +100,6 @@ export interface Stage {
   /** 0 is perfect; extra goals such as "land on the mark" */
   penalties: (() => number)[];
   ropes: Rope[];
-  slowMo?: SlowMo;
 }
 
 export interface Rope {
@@ -134,7 +122,9 @@ export interface SolveOptions {
   width?: number;
   height?: number;
   floor?: number;
+  /** Maximum time-stretch factor allowed between consecutive cues (default 2.3). */
   maxStretch?: number;
+  /** Upper bound on simulated frames explored per candidate variant. */
   maxSimFrames?: number;
 }
 
@@ -148,21 +138,4 @@ export interface Simulation {
   landed: Record<string, number>;
   /** how far simulated time is stretched, 1 = untouched */
   stretch: number;
-}
-
-export interface AlphaImage {
-  width: number;
-  height: number;
-  data: Uint8Array | Uint8ClampedArray | readonly number[];
-}
-
-export interface OutlineOptions {
-  tolerance?: number;
-  maxPoints?: number;
-  alphaThreshold?: number;
-}
-
-export interface CircleOptions {
-  tolerance?: number;
-  alphaThreshold?: number;
 }

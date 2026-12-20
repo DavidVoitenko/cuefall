@@ -1,6 +1,6 @@
 {
   "name": "cuefall",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "2D physics for video that lands on the beat. Give it a frame, the crash happens there.",
   "license": "Apache-2.0",
   "author": "David Voitenko",

@@ -22,6 +22,8 @@ export interface TimelineEvaluation {
     targetFrame: number;
     minFrame: number;
     maxFrame: number;
+    reason: 'stretch' | 'order';
+    prevCue?: string;
   };
 }
 
@@ -34,7 +36,9 @@ export function buildTimeline(
   cueEntries: readonly [string, number][],
   eventTimes: Record<string, number | undefined>,
   duration: number,
+  maxStretch = MAX_STRETCH,
 ): TimelineEvaluation {
+  const minStretch = 1 / maxStretch;
   const missing: string[] = [];
   const anchors: CueAnchor[] = [];
   let score = 0;
@@ -58,12 +62,24 @@ export function buildTimeline(
       if (df === 0) {
         if (Math.abs(dt) > 0.5) {
           score += 50 + Math.abs(dt);
-          failedCue ??= {
-            cue,
-            targetFrame,
-            minFrame: Math.max(0, Math.ceil(prev.frame + Math.max(0, dt) * MIN_STRETCH)),
-            maxFrame: Math.min(duration, Math.floor(prev.frame + Math.max(0, dt) * MAX_STRETCH)),
-          };
+          failedCue ??=
+            dt < 0
+              ? {
+                  cue,
+                  targetFrame,
+                  minFrame: prev.frame,
+                  maxFrame: prev.frame,
+                  reason: 'order',
+                  prevCue: prev.cue,
+                }
+              : {
+                  cue,
+                  targetFrame,
+                  minFrame: Math.max(0, Math.ceil(prev.frame + dt * minStretch)),
+                  maxFrame: Math.min(duration, Math.floor(prev.frame + dt * maxStretch)),
+                  reason: 'stretch',
+                  prevCue: prev.cue,
+                };
         }
         continue;
       }
@@ -75,6 +91,8 @@ export function buildTimeline(
           targetFrame,
           minFrame: prev.frame,
           maxFrame: prev.frame,
+          reason: 'order',
+          prevCue: prev.cue,
         };
         continue;
       }
@@ -86,13 +104,15 @@ export function buildTimeline(
         maxDeviation = deviation;
         dominantStretch = stretch;
       }
-      if (stretch > MAX_STRETCH || stretch < MIN_STRETCH) {
+      if (stretch > maxStretch || stretch < minStretch) {
         score += 10 + deviation;
         failedCue ??= {
           cue,
           targetFrame,
-          minFrame: Math.max(0, Math.ceil(prev.frame + dt * MIN_STRETCH)),
-          maxFrame: Math.min(duration, Math.floor(prev.frame + dt * MAX_STRETCH)),
+          minFrame: Math.max(0, Math.ceil(prev.frame + dt * minStretch)),
+          maxFrame: Math.min(duration, Math.floor(prev.frame + dt * maxStretch)),
+          reason: 'stretch',
+          prevCue: prev.cue,
         };
       }
     }

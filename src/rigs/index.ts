@@ -1,7 +1,7 @@
-export { wreckingBall } from './wrecking-ball';
-export { avalanche } from './avalanche';
-export { dominoes } from './dominoes';
-export { seesaw } from './seesaw';
+export { wreckingBall, type WreckingBallOptions } from './wrecking-ball';
+export { avalanche, type AvalancheObstacle, type AvalancheOptions } from './avalanche';
+export { dominoes, type DominoItem, type DominoesOptions } from './dominoes';
+export { seesaw, type SeesawOptions } from './seesaw';
 export { counterweight, type CounterweightOptions } from './counterweight';
 export { chainSnap, type ChainSnapOptions } from './chain-snap';
 export { tower, type TowerOptions } from './tower';

@@ -220,25 +220,28 @@ function boot(): void {
     const all = customScene ? [...scenes, customScene] : [...scenes];
     sceneStrip.replaceChildren();
     for (const scene of all) {
+      const active = scene.id === activeScene.id;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'scene-tab';
-      btn.classList.toggle('is-active', scene.id === activeScene.id);
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
       btn.textContent = scene.title;
       btn.addEventListener('click', () => selectScene(scene));
+      sceneStrip.append(btn);
       if (scene.id === 'custom-png') {
-        const close = document.createElement('span');
-        close.className = 'remove-custom';
-        close.textContent = 'x';
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'scene-tab remove-custom';
+        close.textContent = '×';
         close.title = 'Remove custom PNG';
-        close.addEventListener('click', (e) => {
-          e.stopPropagation();
+        close.setAttribute('aria-label', 'Remove custom PNG');
+        close.addEventListener('click', () => {
           customScene = null;
           selectScene(scenes[0]);
         });
-        btn.append(close);
+        sceneStrip.append(close);
       }
-      sceneStrip.append(btn);
     }
   };
 
@@ -277,23 +280,13 @@ function boot(): void {
     );
   };
 
-  playBtn.addEventListener('click', () => {
-    player.toggle();
-    playBtn.blur();
-  });
-  prevBtn.addEventListener('click', () => {
-    player.step(-1);
-    prevBtn.blur();
-  });
-  nextBtn.addEventListener('click', () => {
-    player.step(1);
-    nextBtn.blur();
-  });
+  playBtn.addEventListener('click', () => player.toggle());
+  prevBtn.addEventListener('click', () => player.step(-1));
+  nextBtn.addEventListener('click', () => player.step(1));
   soundBtn.addEventListener('click', () => {
     const on = sound.setEnabled(!sound.isEnabled());
     soundBtn.setAttribute('aria-pressed', String(on));
     soundBtn.textContent = on ? 'Sound: On' : 'Sound: Off';
-    soundBtn.blur();
   });
   pngBtn.addEventListener('click', () => pngInput.click());
   pngInput.addEventListener('change', () => {
@@ -320,7 +313,7 @@ function boot(): void {
   });
 
   installBtn.addEventListener('click', () => {
-    copyText('npm install --allow-git=root github:DavidVoitenko/cuefall', () => {
+    copyText('npm install cuefall', () => {
       installHint.textContent = 'copied';
       setTimeout(() => {
         installHint.textContent = 'copy';
@@ -338,8 +331,10 @@ function boot(): void {
   });
 
   window.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     const target = e.target;
     if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
+    if (target instanceof HTMLElement && target.getAttribute('role') === 'slider') return;
     if (e.code === 'Space') {
       if (target instanceof HTMLButtonElement || target instanceof HTMLAnchorElement) return;
       e.preventDefault();
@@ -359,6 +354,7 @@ function boot(): void {
 
   selectScene(scenes[0]);
   if (!prefersReducedMotion()) player.play();
+  playBtn.textContent = player.isPlaying() ? 'Pause' : 'Play';
   void ensureProps(scenes[0].props).then(() => ensureProps(ALL_PROP_IDS));
 }
 

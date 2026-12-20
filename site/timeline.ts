@@ -34,6 +34,10 @@ function pct(frame: number, duration: number): string {
   return `${(ratio * 100).toFixed(3)}%`;
 }
 
+function cueBounds(duration: number): readonly [number, number] {
+  return duration > 4 ? [2, duration - 2] : [0, Math.max(0, duration)];
+}
+
 function renderTicks(host: HTMLElement, duration: number): void {
   host.replaceChildren();
   const step = duration > 140 ? 20 : 10;
@@ -122,6 +126,17 @@ export function createTimeline(
   track.addEventListener('pointerup', endScrub);
   track.addEventListener('pointercancel', endScrub);
 
+  const paintFlag = (entry: FlagEntry): void => {
+    const [minFrame, maxFrame] = cueBounds(duration);
+    const rounded = Math.round(entry.frame);
+    entry.button.textContent = `${entry.name} ${rounded}`;
+    entry.button.style.left = pct(entry.frame, duration);
+    entry.button.setAttribute('aria-valuemin', String(minFrame));
+    entry.button.setAttribute('aria-valuemax', String(maxFrame));
+    entry.button.setAttribute('aria-valuenow', String(rounded));
+    entry.button.setAttribute('aria-valuetext', `frame ${rounded} of ${duration}`);
+  };
+
   const syncFlags = (frame: number): void => {
     anyHitActive = false;
     for (let i = 0; i < flags.length; i++) {
@@ -137,32 +152,28 @@ export function createTimeline(
     button.type = 'button';
     button.className = 'cue-flag';
     button.dataset.cue = name;
-    button.setAttribute(
-      'aria-label',
-      `Cue ${name}, frame ${Math.round(frame)}. Drag or use arrows.`,
-    );
+    button.setAttribute('role', 'slider');
+    button.setAttribute('aria-orientation', 'horizontal');
+    button.setAttribute('aria-label', `Cue ${name}`);
 
     const entry: FlagEntry = { name, button, frame, landed };
-    const paintLabel = (): void => {
-      button.textContent = `${name} ${Math.round(entry.frame)}`;
-      button.style.left = pct(entry.frame, duration);
-      button.setAttribute('aria-label', `Cue ${name}, frame ${Math.round(entry.frame)}`);
-    };
-    paintLabel();
+    paintFlag(entry);
 
     let dragging = false;
     button.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       dragging = true;
+      button.focus();
       button.classList.add('is-dragging');
       button.setPointerCapture(e.pointerId);
     });
     button.addEventListener('pointermove', (e) => {
       if (!dragging) return;
-      const next = Math.min(duration - 2, Math.max(2, frameFromClientX(e.clientX)));
+      const [minFrame, maxFrame] = cueBounds(duration);
+      const next = Math.min(maxFrame, Math.max(minFrame, frameFromClientX(e.clientX)));
       if (next === entry.frame) return;
       entry.frame = next;
-      paintLabel();
+      paintFlag(entry);
       callbacks.onCueChange(name, next);
     });
     const endDrag = (e: PointerEvent): void => {
@@ -175,16 +186,25 @@ export function createTimeline(
     button.addEventListener('pointercancel', endDrag);
 
     button.addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const [minFrame, maxFrame] = cueBounds(duration);
+      const step = e.shiftKey ? 5 : 1;
+      let next: number | null = null;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowUp') next = Math.round(entry.frame) + step;
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown')
+        next = Math.round(entry.frame) - step;
+      else if (e.key === 'PageUp') next = Math.round(entry.frame) + 10;
+      else if (e.key === 'PageDown') next = Math.round(entry.frame) - 10;
+      else if (e.key === 'Home') next = minFrame;
+      else if (e.key === 'End') next = maxFrame;
+      if (next === null) return;
+
       e.preventDefault();
       e.stopPropagation();
-      const step = e.shiftKey ? 5 : 1;
-      const delta = e.key === 'ArrowRight' ? step : -step;
-      const next = Math.min(duration - 2, Math.max(2, Math.round(entry.frame) + delta));
-      if (next === entry.frame) return;
-      entry.frame = next;
-      paintLabel();
-      callbacks.onCueChange(name, next);
+      const clamped = Math.min(maxFrame, Math.max(minFrame, next));
+      if (clamped === entry.frame) return;
+      entry.frame = clamped;
+      paintFlag(entry);
+      callbacks.onCueChange(name, clamped);
     });
 
     return entry;
@@ -208,8 +228,7 @@ export function createTimeline(
       for (const entry of flags) {
         if (cues[entry.name] !== undefined) entry.frame = cues[entry.name];
         entry.landed = landed[entry.name] ?? entry.frame;
-        entry.button.textContent = `${entry.name} ${Math.round(entry.frame)}`;
-        entry.button.style.left = pct(entry.frame, duration);
+        paintFlag(entry);
       }
       syncFlags(currentFrame);
     },
