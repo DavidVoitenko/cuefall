@@ -1,0 +1,8 @@
+dist
+site-dist
+node_modules
+docs
+*.md
+package-lock.json
+demo/data
+site/public

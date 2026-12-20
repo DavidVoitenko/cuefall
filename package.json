@@ -1,0 +1,77 @@
+{
+  "name": "cuefall",
+  "version": "0.1.0",
+  "description": "2D physics for video that lands on the beat. Give it a frame, the crash happens there.",
+  "license": "Apache-2.0",
+  "author": "David Voitenko",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DavidVoitenko/cuefall.git"
+  },
+  "homepage": "https://davidvoitenko.github.io/cuefall/",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./remotion": {
+      "types": "./dist/remotion/index.d.ts",
+      "default": "./dist/remotion/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node scripts/add-extensions.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "site": "vite site",
+    "site:build": "vite build site",
+    "format": "prettier --write .",
+    "prepare": "npm run build"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "vitest": "4.1.12",
+    "vite": "6.4.5",
+    "prettier": "^3.4.0",
+    "@types/node": "^22.0.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "4.0.550",
+    "@types/react": "^18.3.0"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "remotion": ">=4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "remotion": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=20.12"
+  },
+  "keywords": [
+    "physics",
+    "video",
+    "remotion",
+    "motion-graphics",
+    "animation",
+    "canvas",
+    "2d-physics",
+    "typescript",
+    "creative-coding"
+  ]
+}

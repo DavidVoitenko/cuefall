@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cuefall — 2D physics for video that lands on the beat</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="wordmark">cuefall</span>
+        <span class="tagline">2D physics for video that lands on the beat.</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="install-btn" type="button" class="install-cmd" title="Copy install command">
+          <code>npm install --allow-git=root github:DavidVoitenko/cuefall</code>
+          <span class="copy-hint" id="install-hint">copy</span>
+        </button>
+        <a
+          class="repo-link"
+          href="https://github.com/DavidVoitenko/cuefall"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          GitHub
+        </a>
+      </div>
+    </header>
+
+    <main class="studio">
+      <section class="stage-wrap" id="drop-zone">
+        <canvas
+          id="stage"
+          width="1920"
+          height="1080"
+          aria-label="Interactive physics simulation canvas"
+        ></canvas>
+        <div class="drop-overlay" aria-hidden="true">Drop a PNG to turn it into a rigid body</div>
+      </section>
+
+      <section class="deck" aria-label="Playback and cue timeline">
+        <div class="controls">
+          <div class="transport">
+            <button id="play-btn" type="button" class="ctrl-btn primary" aria-label="Play or pause">
+              Pause
+            </button>
+            <button
+              id="prev-btn"
+              type="button"
+              class="ctrl-btn"
+              title="Previous frame (Left Arrow)"
+            >
+              &minus;1f
+            </button>
+            <button id="next-btn" type="button" class="ctrl-btn" title="Next frame (Right Arrow)">
+              +1f
+            </button>
+            <button
+              id="sound-btn"
+              type="button"
+              class="ctrl-btn"
+              aria-pressed="false"
+              title="Toggle synthesized impact audio (M)"
+            >
+              Sound: Off
+            </button>
+            <button
+              id="png-btn"
+              type="button"
+              class="ctrl-btn"
+              title="Load a transparent PNG as a body"
+            >
+              + Drop PNG
+            </button>
+            <input id="png-input" type="file" accept="image/png,image/webp,image/*" hidden />
+          </div>
+
+          <div class="readout">
+            <span id="frame-readout" class="frame-counter">000 / 120</span>
+            <span id="landed-readout" class="landed-badge">landed on frame 48</span>
+            <span id="solver-status" class="solver-status" role="status" aria-live="polite"></span>
+          </div>
+        </div>
+
+        <div id="timeline" class="timeline" aria-label="Cue timeline"></div>
+      </section>
+
+      <nav id="scene-strip" class="scene-strip" aria-label="Scenes"></nav>
+
+      <section class="code-panel" aria-label="Current scene code">
+        <div class="code-header">
+          <span class="code-title">Scene code</span>
+          <span class="code-note">Drag any cue flag above — cues update live.</span>
+          <button id="copy-code-btn" type="button" class="ctrl-btn">Copy</button>
+        </div>
+        <pre class="code-block"><code id="code-snippet"></code></pre>
+      </section>
+    </main>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

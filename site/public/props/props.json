@@ -1,0 +1,137 @@
+{
+  "alarm-clock": {
+    "width": 398,
+    "height": 560,
+    "material": "metal"
+  },
+  "apple": {
+    "width": 361,
+    "height": 420,
+    "material": "food"
+  },
+  "armchair": {
+    "width": 600,
+    "height": 720,
+    "material": "leather"
+  },
+  "balloon": {
+    "width": 317,
+    "height": 480,
+    "material": "plastic"
+  },
+  "bell": {
+    "width": 519,
+    "height": 560,
+    "material": "gold"
+  },
+  "book": {
+    "width": 620,
+    "height": 454,
+    "material": "leather"
+  },
+  "button": {
+    "width": 518,
+    "height": 520,
+    "material": "metal"
+  },
+  "cake": {
+    "width": 560,
+    "height": 396,
+    "material": "food"
+  },
+  "coin-gold": {
+    "width": 316,
+    "height": 320,
+    "material": "gold"
+  },
+  "coin-silver": {
+    "width": 313,
+    "height": 320,
+    "material": "metal"
+  },
+  "concrete-slab": {
+    "width": 900,
+    "height": 799,
+    "material": "stone"
+  },
+  "crate": {
+    "width": 540,
+    "height": 560,
+    "material": "wood"
+  },
+  "flamingo": {
+    "width": 720,
+    "height": 528,
+    "material": "plastic"
+  },
+  "globe": {
+    "width": 551,
+    "height": 560,
+    "material": "wood"
+  },
+  "iron-weight": {
+    "width": 484,
+    "height": 520,
+    "material": "metal"
+  },
+  "kettlebell": {
+    "width": 335,
+    "height": 480,
+    "material": "metal"
+  },
+  "lifebuoy": {
+    "width": 504,
+    "height": 520,
+    "material": "plastic"
+  },
+  "log": {
+    "width": 520,
+    "height": 520,
+    "material": "wood"
+  },
+  "mask": {
+    "width": 406,
+    "height": 560,
+    "material": "plastic"
+  },
+  "old-monitor": {
+    "width": 640,
+    "height": 639,
+    "material": "plastic"
+  },
+  "paper-boat": {
+    "width": 640,
+    "height": 228,
+    "material": "paper"
+  },
+  "pharaoh": {
+    "width": 542,
+    "height": 760,
+    "material": "gold"
+  },
+  "piggy-bank": {
+    "width": 720,
+    "height": 543,
+    "material": "glass"
+  },
+  "safe": {
+    "width": 614,
+    "height": 720,
+    "material": "metal"
+  },
+  "ship": {
+    "width": 900,
+    "height": 607,
+    "material": "wood"
+  },
+  "stone-slab": {
+    "width": 1000,
+    "height": 625,
+    "material": "stone"
+  },
+  "trophy": {
+    "width": 430,
+    "height": 560,
+    "material": "gold"
+  }
+}
