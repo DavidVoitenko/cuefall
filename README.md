@@ -1,10 +1,10 @@
-<p align="center"><a href="https://davidvoitenko.github.io/cuefall/"><img src="docs/hero.gif" width="880" alt="An iron weight on a chain smashes a stone slab exactly when the cue marker blinks"></a></p>
+<p align="center"><a href="https://davidvoitenko.github.io/cuefall/"><img src="docs/hero.gif" width="880" alt="Stone slabs, a safe and an alarm clock break exactly when the cue marker blinks"></a></p>
 
 # cuefall
 
 2D physics for video that lands on the beat. You name the frame, the crash happens there.
 
-**[Drag the cue in the playground](https://davidvoitenko.github.io/cuefall/)**
+**[Drag the cue in the playground](https://davidvoitenko.github.io/cuefall/)** · [Watch the trailer with sound](https://github.com/DavidVoitenko/cuefall/blob/main/docs/reel.mp4) (21 s)
 
 In an ordinary physics engine you press play and the weight hits the slab whenever it hits. In an edit the hit has to land on a word or a drum. So you nudge the start height, re-render, and nudge again. cuefall works backwards: it searches for starting conditions that put the impact on your frame.
 
